@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Bouncers</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #050505;
+            overflow: hidden;
+            font-family: 'Courier New', monospace;
+            color: #0ff;
+        }
+        #canvas {
+            display: block;
+            background: radial-gradient(ellipse at center, #0a0a1a 0%, #000 100%);
+        }
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border: 1px solid #0ff;
+            border-radius: 4px;
+            box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+            font-size: 12px;
+            max-width: 280px;
+        }
+        #ui h2 {
+            margin-bottom: 10px;
+            color: #f0f;
+            text-shadow: 0 0 5px #f0f;
+            font-size: 16px;
+        }
+        .stat {
+            margin: 5px 0;
+            color: #0ff;
+        }
+        .stat span {
+            color: #ff0;
+            font-weight: bold;
+        }
+        .hint {
+            margin-top: 10px;
+            color: #888;
+            font-size: 11px;
+            line-height: 1.4;
+        }
+        .gradient-text {
+            background: linear-gradient(90deg, #0ff, #f0f, #ff0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    <div id="ui">
+        <h2 class="gradient-text">⚡ NEON BOUNCERS ⚡</h2>
+        <div class="stat">Balls: <span id="ballCount">0</span></div>
+        <div class="stat">FPS: <span id="fps">0</span></div>
+        <div class="stat">Gravity: <span id="gravityVal">0.5</span></div>
+        <div class="hint">
+            • Click: spawn ball<br>
+            • Right-click: explode all<br>
+            • Drag: sling ball (release to launch)<br>
+            • Space: zero gravity<br>
+            • R: reset
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+
+        // Neon color palette
+        const NEON_COLORS = [
+            '#0ff', '#f0f', '#ff0', '#0f0', '#f00', '#00f', '#ff8800', '#88ff00'
+        ];
+
+        // Game state
+        let balls = [];
+        let mouse = { x: 0, y: 0, down: false };
+        let slingBall = null;
+        let gravity = 0.5;
+        let lastTime = performance.now();
+        let frameCount = 0;
+        let fps = 0;
+
+        // Ball class
+        class Ball {
+            constructor(x, y, vx = 0, vy = 0, color = null) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.radius = 12 + Math.random() * 18;
+                this.color = color || NEON_COLORS[Math.floor(Math.random() * NEON_COLORS.length)];
+                this.glow = 15 + Math.random() * 15;
+                this.trail = [];
+                this.maxTrail = 8;
+                this.bounceCount = 0;
+            }
+
+            update() {
+                // Trail
+                this.trail.unshift({ x: this.x, y: this.y });
+                if (this.trail.length > this.maxTrail) this.trail.pop();
+
+                // Physics
+                this.vy += gravity;
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // Friction (air resistance)
+                this.vx *= 0.999;
+                this.vy *= 0.999;
+
+                // Bounce off walls
+                if (this.x - this.radius < 0) {
+                    this.x = this.radius;
+                    this.vx *= -0.9;
+                    this.bounceCount++;
+                }
+                if (this.x + this.radius > width) {
+                    this.x = width - this.radius;
+                    this.vx *= -0.9;
+                    this.bounceCount++;
+                }
+                if (this.y - this.radius < 0) {
+                    this.y = this.radius;
+                    this.vy *= -0.85;
+                    this.bounceCount++;
+                }
+                if (this.y + this.radius > height) {
+                    this.y = height - this.radius;
+                    this.vy *= -0.85;
+                    this.bounceCount++;
+                }
+            }
+
+            draw() {
+                // Draw trail
+                for (let i = 0; i < this.trail.length; i++) {
+                    const t = this.trail[i];
+                    const alpha = (1 - i / this.trail.length) * 0.3;
+                    ctx.beginPath();
+                    ctx.arc(t.x, t.y, this.radius * (0.5 + 0.5 * i / this.trail.length), 0, Math.PI * 2);
+                    ctx.fillStyle = this.color + Math.floor(alpha * 255).toString(16).padStart(2, '0');
+                    ctx.fill();
+                }
+
+                // Glow
+                ctx.shadowBlur = this.glow;
+                ctx.shadowColor = this.color;
+
+                // Ball
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+
+                // Inner highlight
+                ctx.beginPath();
+                ctx.arc(this.x - this.radius * 0.3, this.y - this.radius * 0.3, this.radius * 0.4, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255,255,255,0.4)';
+                ctx.fill();
+
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        // Initialize canvas
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Mouse events
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            mouse.x = x;
+            mouse.y = y;
+            mouse.down = true;
+
+            if (e.button === 0) {
+                slingBall = new Ball(x, y);
+            } else if (e.button === 2) {
+                explode();
+            }
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            mouse.x = e.clientX - rect.left;
+            mouse.y = e.clientY - rect.top;
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            if (slingBall) {
+                const vx = (mouse.x - slingBall.x) * 0.15;
+                const vy = (mouse.y - slingBall.y) * 0.15;
+                slingBall.vx = vx;
+                slingBall.vy = vy;
+                balls.push(slingBall);
+                slingBall = null;
+            }
+            mouse.down = false;
+        });
+
+        canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+        // Keyboard
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                gravity = gravity === 0 ? 0.5 : 0;
+            }
+            if (e.code === 'KeyR') {
+                balls = [];
+            }
+        });
+
+        // Explosion effect
+        function explode() {
+            const cx = width / 2;
+            const cy = height / 2;
+            for (let i = 0; i < 20; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 5 + Math.random() * 10;
+                balls.push(new Ball(cx, cy, Math.cos(angle) * speed, Math.sin(angle) * speed));
+            }
+        }
+
+        // Animation loop
+        function animate() {
+            // FPS counter
+            frameCount++;
+            const now = performance.now();
+            if (now - lastTime >= 1000) {
+                fps = frameCount;
+                frameCount = 0;
+                lastTime = now;
+                document.getElementById('fps').textContent = fps;
+            }
+
+            // Clear with subtle fade effect
+            ctx.fillStyle = 'rgba(5, 5, 5, 0.15)';
+            ctx.fillRect(0, 0, width, height);
+
+            // Update and draw balls
+            balls.forEach(ball => {
+                ball.update();
+                ball.draw();
+            });
+
+            // Draw sling ball if active
+            if (slingBall) {
+                slingBall.x = mouse.x;
+                slingBall.y = mouse.y;
+                slingBall.draw();
+
+                // Draw trajectory line
+                ctx.beginPath();
+                ctx.moveTo(slingBall.x, slingBall.y);
+                ctx.lineTo(mouse.x, mouse.y);
+                ctx.strokeStyle = 'rgba(255, 0, 255, 0.5)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            // Update UI
+            document.getElementById('ballCount').textContent = balls.length;
+            document.getElementById('gravityVal').textContent = gravity === 0 ? 'OFF' : gravity.toFixed(1);
+
+            requestAnimationFrame(animate);
+        }
+
+        // Initial spawn
+        explode();
+        animate();
+    </script>
+</body>
+</html>

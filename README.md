@@ -1,23 +1,26 @@
 # Neon Bouncers
 
-Interactive physics playground with neon-aesthetic bouncing balls.
+Interactive toy — soft‑body neon orbs with gravity, elasticity, repulsion, and fading trails.
 
-**Tech**: Vanilla JS, Canvas 2D, no deps
+Balls bounce off walls and each other. Adjust gravity, elasticity (bounciness), repulsion radius, trail fade, glow, and color modes. Add more balls on the fly. Watch the chaotic dance and the energy display.
 
-## How to play
+Controls:
+- **Count** — number of balls (5–100)
+- **Gravity** — vertical acceleration (positive = down, negative = up)
+- **Elasticity** — velocity retention after bounce (0.1–1.5, >1 adds energy)
+- **Repulsion** — soft force radius that pushes overlapping balls apart
+- **Trail fade** — how fast previous frames dim (longer trails with high fade)
+- **Glow** — neon bloom
+- **Color mode** — three neon palettes (original hue, magenta-shift, lime)
+- **Add 5** — inject five more balls
+- **Reset** — reset parameters and ball count
+- **Clear trails** — wipe canvas
+- **Pause/Resume**
 
-- **Click** — spawn a ball you can sling
-- **Right-click** — explosion of 20 balls from center
-- **Drag & release** — aim and launch sling ball
-- **Space** — toggle zero-gravity mode
-- **R** — clear all balls
-
-Balls have trails, glow effects, and momentum-based collisions. Gravity toggles between 0.5 and 0 for floating fun.
-
-## File
-
-Open `index.html` in any browser. Standalone, offline, zero dependencies.
+Stats: FPS, ball count, total kinetic energy.
 
 ---
 
-*Build type: Interactive browser toy — Type 3 (Web app)*
+Built with vanilla HTML/CSS/JS — Canvas 2D with semi‑transparent overwrite for trail effect.
+
+Live demo: https://kiloooai.github.io/neon-bouncers/
